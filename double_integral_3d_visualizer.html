@@ -1,0 +1,1115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Double Integral 3D Visualizer — f(x, y) = 7x³y over R</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background-color: #0b1120;
+      color: #e2e8f0;
+    }
+    /* Custom subtle range slider styling */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 999px;
+      background: #1e293b;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      margin-top: -5px;
+      background-color: #38bdf8;
+      height: 16px;
+      width: 16px;
+      border-radius: 999px;
+      border: 2px solid #0f172a;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.45);
+      transition: transform 0.12s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+    #scene-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-sky-500/30 selection:text-sky-200">
+  <!-- Top Academic Header -->
+  <header class="border-b border-slate-800/90 bg-slate-900/80 backdrop-blur-md sticky top-0 z-20">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-sky-500/15 border border-sky-400/30 flex items-center justify-center text-sky-400 font-mono font-semibold text-sm">
+          ∬
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-semibold text-white tracking-tight">
+            Visualizing Double Integrals Over a Rectangle
+          </h1>
+          <p class="text-xs text-slate-400">
+            Function: <span class="font-mono text-sky-300">f(x, y) = 7x³y</span> &nbsp;•&nbsp; Base Footprint: <span class="font-mono text-emerald-300">R = [0, xₘₐₓ] × [0, yₘₐₓ]</span>
+          </p>
+        </div>
+      </div>
+
+      <!-- Quick Reset & Camera Hint -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <span class="hidden md:inline-flex items-center gap-1.5 text-xs text-slate-400 bg-slate-800/70 px-3 py-1.5 rounded-lg border border-slate-700/60">
+          Drag to orbit • Scroll to zoom • Hover/Click surface to inspect
+        </span>
+        <button
+          id="reset-camera-btn"
+          type="button"
+          class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer"
+        >
+          Reset View
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 space-y-6">
+    <!-- Top Grid: 3D Viewport + Interactive Controls & Metrics -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+      <!-- 3D Viewport Card -->
+      <section class="lg:col-span-8 bg-slate-900/90 border border-slate-800 rounded-2xl overflow-hidden flex flex-col shadow-2xl">
+        <!-- Viewport Top Bar -->
+        <div class="px-4 py-2.5 border-b border-slate-800/90 bg-slate-950/50 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-3">
+            <span class="inline-flex items-center gap-1.5 text-emerald-300 font-medium">
+              <span class="w-2.5 h-2.5 rounded-sm bg-emerald-400/80 inline-block"></span>
+              Rectangle R (xy-plane)
+            </span>
+            <span class="inline-flex items-center gap-1.5 text-sky-300 font-medium">
+              <span class="w-2.5 h-2.5 rounded-sm bg-sky-400/80 inline-block"></span>
+              Roof z = 7x³y
+            </span>
+            <span class="inline-flex items-center gap-1.5 text-indigo-300 font-medium">
+              <span class="w-2.5 h-2.5 rounded-sm bg-indigo-400/60 inline-block"></span>
+              Trapped Volume
+            </span>
+          </div>
+          <div id="probe-readout" class="font-mono text-slate-300 bg-slate-800/80 px-2.5 py-1 rounded-md border border-slate-700/70">
+            Hover or click inside R to probe (x, y, z)
+          </div>
+        </div>
+
+        <!-- Three.js Canvas Container -->
+        <div class="relative flex-1 min-h-[380px] sm:min-h-[460px] bg-slate-950" id="scene-container">
+          <!-- Floating Point Inspector Badge -->
+          <div
+            id="point-inspector"
+            class="pointer-events-none absolute top-3 left-3 z-10 bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-xs shadow-lg max-w-[260px]"
+          >
+            <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold mb-1">
+              Selected / Hovered Point
+            </div>
+            <div class="font-mono space-y-0.5 text-slate-200">
+              <div>(x, y) = <span id="insp-xy" class="text-emerald-300 font-semibold">(1.00, 4.00)</span></div>
+              <div>Height z = 7x³y = <span id="insp-z" class="text-sky-300 font-semibold">28.00</span></div>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-1.5 leading-snug">
+              The vertical line shows the height <span class="font-mono text-sky-300">z</span> above this exact spot in <span class="font-mono text-emerald-300">R</span>.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Controls & Exact Results Card -->
+      <aside class="lg:col-span-4 flex flex-col gap-5">
+        <!-- Exact Calculations Summary -->
+        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl space-y-3.5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold text-white uppercase tracking-wider">
+              Exact Values for Rectangle R
+            </h2>
+            <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-400/25">
+              Analytic
+            </span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div class="bg-slate-950/70 border border-slate-800/90 rounded-xl p-3">
+              <div class="text-[11px] text-slate-400">Base Area of R</div>
+              <div id="stat-area" class="text-lg font-mono font-semibold text-emerald-300 mt-0.5">16.00</div>
+              <div class="text-[11px] text-slate-500 font-mono">xₘₐₓ · yₘₐₓ</div>
+            </div>
+            <div class="bg-slate-950/70 border border-slate-800/90 rounded-xl p-3">
+              <div class="text-[11px] text-slate-400">Max Height on R</div>
+              <div id="stat-maxz" class="text-lg font-mono font-semibold text-sky-300 mt-0.5">448.00</div>
+              <div id="stat-maxz-pt" class="text-[11px] text-slate-500 font-mono">at (2.0, 8.0)</div>
+            </div>
+          </div>
+
+          <div class="bg-gradient-to-br from-indigo-500/15 via-sky-500/10 to-slate-950 border border-indigo-400/30 rounded-xl p-3.5">
+            <div class="flex items-baseline justify-between gap-2">
+              <span class="text-xs font-medium text-indigo-200">
+                Volume = ∬<sub>R</sub> 7x³y dA
+              </span>
+              <span class="text-[11px] font-mono text-indigo-300/80">= (7/8)xₘₐₓ⁴ yₘₐₓ²</span>
+            </div>
+            <div id="stat-volume" class="text-2xl font-mono font-bold text-white mt-1">
+              896.000
+            </div>
+            <div id="stat-calc-breakdown" class="text-[11px] font-mono text-slate-400 mt-1">
+              (7/8) · (2)⁴ · (8)² = 0.875 · 16 · 64 = 896
+            </div>
+          </div>
+        </div>
+
+        <!-- Interactive Controls -->
+        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl space-y-4 flex-1">
+          <h2 class="text-sm font-semibold text-white uppercase tracking-wider">
+            Interactive Controls
+          </h2>
+
+          <!-- x_max Slider -->
+          <div class="space-y-1.5">
+            <div class="flex justify-between text-xs">
+              <label for="xmax-slider" class="font-medium text-slate-300">
+                x bounds: <span class="font-mono text-emerald-300">[0, xₘₐₓ]</span>
+              </label>
+              <span id="xmax-value" class="font-mono font-semibold text-sky-300">2.0</span>
+            </div>
+            <input id="xmax-slider" type="range" min="0.5" max="2.5" step="0.1" value="2.0" class="w-full" />
+            <div class="flex justify-between text-[10px] font-mono text-slate-500">
+              <span>0.5</span>
+              <span>Default: 2.0</span>
+              <span>2.5</span>
+            </div>
+          </div>
+
+          <!-- y_max Slider -->
+          <div class="space-y-1.5">
+            <div class="flex justify-between text-xs">
+              <label for="ymax-slider" class="font-medium text-slate-300">
+                y bounds: <span class="font-mono text-emerald-300">[0, yₘₐₓ]</span>
+              </label>
+              <span id="ymax-value" class="font-mono font-semibold text-sky-300">8.0</span>
+            </div>
+            <input id="ymax-slider" type="range" min="1" max="10" step="0.5" value="8.0" class="w-full" />
+            <div class="flex justify-between text-[10px] font-mono text-slate-500">
+              <span>1.0</span>
+              <span>Default: 8.0</span>
+              <span>10.0</span>
+            </div>
+          </div>
+
+          <hr class="border-slate-800" />
+
+          <!-- Riemann Columns Toggle -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="text-xs font-medium text-slate-200">Riemann Volume Columns</div>
+                <div class="text-[11px] text-slate-400">Approximate volume with tiny rectangular prisms</div>
+              </div>
+              <button
+                id="riemann-toggle"
+                type="button"
+                aria-pressed="false"
+                class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition cursor-pointer"
+              >
+                Off
+              </button>
+            </div>
+
+            <div id="riemann-controls" class="hidden pt-1 space-y-2 bg-slate-950/60 p-3 rounded-xl border border-slate-800/80">
+              <div class="flex justify-between text-xs">
+                <label for="grid-slider" class="text-slate-300">Grid resolution (n × n)</label>
+                <span id="grid-value" class="font-mono text-amber-300 font-semibold">8 × 8</span>
+              </div>
+              <input id="grid-slider" type="range" min="3" max="16" step="1" value="8" class="w-full" />
+              <div class="flex justify-between text-[11px] font-mono pt-0.5">
+                <span class="text-slate-400">Riemann Sum:</span>
+                <span id="riemann-sum-value" class="text-amber-300 font-semibold">—</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Cross-Sectional Slice Controls -->
+          <div class="space-y-2 pt-1">
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="text-xs font-medium text-slate-200">Cross-Sectional Slice</div>
+                <div class="text-[11px] text-slate-400">Highlight a 1D slice along fixed x or fixed y</div>
+              </div>
+              <button
+                id="slice-toggle"
+                type="button"
+                aria-pressed="false"
+                class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition cursor-pointer"
+              >
+                Off
+              </button>
+            </div>
+
+            <div id="slice-controls" class="hidden pt-1 space-y-2.5 bg-slate-950/60 p-3 rounded-xl border border-slate-800/80">
+              <div class="grid grid-cols-2 gap-1.5 bg-slate-900 p-1 rounded-lg border border-slate-800">
+                <button
+                  id="slice-mode-x"
+                  type="button"
+                  class="py-1 rounded-md text-xs font-medium bg-amber-500/20 text-amber-300 border border-amber-400/30 transition cursor-pointer"
+                >
+                  Fixed x slice
+                </button>
+                <button
+                  id="slice-mode-y"
+                  type="button"
+                  class="py-1 rounded-md text-xs font-medium text-slate-400 hover:text-slate-200 transition cursor-pointer"
+                >
+                  Fixed y slice
+                </button>
+              </div>
+              <div class="flex justify-between text-xs">
+                <label id="slice-pos-label" for="slice-pos-slider" class="text-slate-300 font-mono">x =</label>
+                <span id="slice-pos-value" class="font-mono text-amber-300 font-semibold">1.00</span>
+              </div>
+              <input id="slice-pos-slider" type="range" min="0" max="1" step="0.01" value="0.5" class="w-full" />
+              <div id="slice-formula-note" class="text-[11px] font-mono text-slate-400 leading-relaxed">
+                At fixed x, z(y) = [7x³] · y is a straight ramp along y.
+              </div>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Explanatory Panels -->
+    <section class="grid grid-cols-1 md:grid-cols-3 gap-5">
+      <!-- Panel 1 -->
+      <article class="bg-slate-900/85 border border-slate-800 rounded-2xl p-5 space-y-2.5">
+        <div class="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-300">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          1. Why R is Just the "Footprint"
+        </div>
+        <h3 class="text-base font-semibold text-white">
+          The rectangle R lives on the flat xy-plane
+        </h3>
+        <p class="text-sm text-slate-300 leading-relaxed">
+          You don't need an equation to "draw" a rectangle—<span class="font-mono text-emerald-300">R</span> is simply the flat region where <span class="font-mono text-slate-200">0 ≤ x ≤ 2</span> and <span class="font-mono text-slate-200">0 ≤ y ≤ 8</span>. Think of <span class="font-mono text-emerald-300">R</span> as the floor plan or footprint of a building sitting flat on the <span class="font-mono text-slate-200">xy</span>-plane.
+        </p>
+      </article>
+
+      <!-- Panel 2 -->
+      <article class="bg-slate-900/85 border border-slate-800 rounded-2xl p-5 space-y-2.5">
+        <div class="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-sky-300">
+          <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+          2. How f(x, y) = 7x³y Acts as a "Roof"
+        </div>
+        <h3 class="text-base font-semibold text-white">
+          Every point (x, y) in R gets a height z
+        </h3>
+        <p class="text-sm text-slate-300 leading-relaxed">
+          Instead of tracing a shape on the floor, <span class="font-mono text-sky-300">z = 7x³y</span> tells you how high the curved ceiling is directly above each point <span class="font-mono text-slate-200">(x, y)</span>. Near <span class="font-mono text-slate-200">x = 0</span> the roof hugs the floor, while toward <span class="font-mono text-slate-200">(2, 8)</span> it sweeps steeply upward to <span class="font-mono text-sky-300">z = 448</span>.
+        </p>
+      </article>
+
+      <!-- Panel 3 -->
+      <article class="bg-slate-900/85 border border-slate-800 rounded-2xl p-5 space-y-2.5">
+        <div class="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-indigo-300">
+          <span class="w-2 h-2 rounded-full bg-indigo-400"></span>
+          3. Summing Tiny Columns for Volume
+        </div>
+        <h3 class="text-base font-semibold text-white">
+          Height × tiny base area dA, added everywhere
+        </h3>
+        <p class="text-sm text-slate-300 leading-relaxed">
+          Chop <span class="font-mono text-emerald-300">R</span> into tiny patches of area <span class="font-mono text-slate-200">dA = dx dy</span>. Above each patch stands a thin vertical column of height <span class="font-mono text-sky-300">z = 7x³y</span> and volume <span class="font-mono text-indigo-300">f(x, y) dA</span>. The double integral <span class="font-mono text-white">∬<sub>R</sub> 7x³y dA</span> adds all those columns together!
+        </p>
+      </article>
+    </section>
+
+    <!-- Real-Life Meaning & Step-by-Step Evaluation -->
+    <section class="bg-slate-900/85 border border-slate-800 rounded-2xl p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div class="lg:col-span-7 space-y-2.5">
+        <h2 class="text-sm font-semibold uppercase tracking-wider text-amber-300">
+          What the Answer Means & Why It Matters in Real Life
+        </h2>
+        <p class="text-sm text-slate-300 leading-relaxed">
+          The question asks for the <strong>volume trapped between the rectangle R and the surface z = 7x³y</strong> (not the volume of the flat rectangle itself, which has zero thickness). In real applications, <span class="font-mono text-sky-300">f(x, y)</span> often represents a <strong>density or rate per unit area</strong> rather than literal physical height:
+        </p>
+        <ul class="text-sm text-slate-300 space-y-1.5 list-disc list-inside marker:text-sky-400">
+          <li><strong>Total Mass of a Plate:</strong> If <span class="font-mono text-slate-200">R</span> is a rectangular metal sheet and <span class="font-mono text-sky-300">7x³y</span> is its mass density (e.g., kg/m²), the double integral gives the <strong>total mass</strong> of the sheet.</li>
+          <li><strong>Accumulated Rainfall or Pollutant:</strong> Over a rectangular land parcel <span class="font-mono text-slate-200">R</span>, a spatial intensity function gives total water or accumulation across the region.</li>
+          <li><strong>Probability & Economics:</strong> Integrating a 2D density function over a rectangular domain gives total probability or total revenue across two varying parameters.</li>
+        </ul>
+      </div>
+
+      <div class="lg:col-span-5 bg-slate-950/80 border border-slate-800 rounded-xl p-4 space-y-2 font-mono text-xs text-slate-300">
+        <div class="text-[11px] font-sans font-semibold uppercase tracking-wider text-slate-400 mb-1">
+          Quick Walkthrough (Default R: x ∈ [0, 2], y ∈ [0, 8])
+        </div>
+        <div>∬<sub>R</sub> 7x³y dA = ∫<sub>0</sub><sup>8</sup> [ ∫<sub>0</sub><sup>2</sup> 7x³y dx ] dy</div>
+        <div class="text-slate-400">1. Inner integral (treat y as constant):</div>
+        <div class="pl-3 text-sky-300">[ (7/4)x⁴ y ]<sub>x=0</sub><sup>x=2</sup> = (7/4)(16)y = 28y</div>
+        <div class="text-slate-400">2. Outer integral in y:</div>
+        <div class="pl-3 text-indigo-300">∫<sub>0</sub><sup>8</sup> 28y dy = [ 14y² ]<sub>y=0</sub><sup>y=8</sup> = 14 · 64 = <span class="text-white font-semibold">896</span></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    /**
+     * Interactive 3D Double Integral Visualizer
+     * Function: f(x, y) = 7 * x^3 * y
+     * Domain R: [0, xMax] x [0, yMax]
+     */
+    (function () {
+      // --- State ---
+      const state = {
+        xMax: 2.0,
+        yMax: 8.0,
+        riemannEnabled: false,
+        gridN: 8,
+        sliceEnabled: false,
+        sliceMode: 'x', // 'x' or 'y'
+        sliceFrac: 0.5, // normalized [0, 1] along active axis
+        probeX: 1.0,
+        probeY: 4.0,
+      };
+
+      // --- DOM References ---
+      const container = document.getElementById('scene-container');
+      const xmaxSlider = document.getElementById('xmax-slider');
+      const ymaxSlider = document.getElementById('ymax-slider');
+      const xmaxValue = document.getElementById('xmax-value');
+      const ymaxValue = document.getElementById('ymax-value');
+
+      const statArea = document.getElementById('stat-area');
+      const statMaxZ = document.getElementById('stat-maxz');
+      const statMaxZPt = document.getElementById('stat-maxz-pt');
+      const statVolume = document.getElementById('stat-volume');
+      const statBreakdown = document.getElementById('stat-calc-breakdown');
+
+      const inspXY = document.getElementById('insp-xy');
+      const inspZ = document.getElementById('insp-z');
+      const probeReadout = document.getElementById('probe-readout');
+
+      const riemannToggle = document.getElementById('riemann-toggle');
+      const riemannControls = document.getElementById('riemann-controls');
+      const gridSlider = document.getElementById('grid-slider');
+      const gridValue = document.getElementById('grid-value');
+      const riemannSumValue = document.getElementById('riemann-sum-value');
+
+      const sliceToggle = document.getElementById('slice-toggle');
+      const sliceControls = document.getElementById('slice-controls');
+      const sliceModeXBtn = document.getElementById('slice-mode-x');
+      const sliceModeYBtn = document.getElementById('slice-mode-y');
+      const slicePosLabel = document.getElementById('slice-pos-label');
+      const slicePosValue = document.getElementById('slice-pos-value');
+      const slicePosSlider = document.getElementById('slice-pos-slider');
+      const sliceFormulaNote = document.getElementById('slice-formula-note');
+
+      const resetCameraBtn = document.getElementById('reset-camera-btn');
+
+      // --- Mathematical Helpers ---
+      function f(x, y) {
+        return 7 * Math.pow(x, 3) * y;
+      }
+
+      // Exact integral of 7*x^3*y over [0, xMax] x [0, yMax]:
+      // int_0^{xMax} 7x^3 dx = (7/4) xMax^4
+      // int_0^{yMax} y dy = (1/2) yMax^2
+      // Product = (7/8) * xMax^4 * yMax^2
+      function exactVolume(xMax, yMax) {
+        return (7 / 8) * Math.pow(xMax, 4) * Math.pow(yMax, 2);
+      }
+
+      // Midpoint Riemann sum over n x n subrectangles
+      function computeRiemannSum(xMax, yMax, n) {
+        const dx = xMax / n;
+        const dy = yMax / n;
+        const dA = dx * dy;
+        let sum = 0;
+        for (let i = 0; i < n; i++) {
+          const xm = (i + 0.5) * dx;
+          for (let j = 0; j < n; j++) {
+            const ym = (j + 0.5) * dy;
+            sum += f(xm, ym) * dA;
+          }
+        }
+        return sum;
+      }
+
+      // --- Three.js Scene Setup ---
+      // We map math (x, y, z) to Three.js (X_three, Y_up, Z_three):
+      // X_three = x * scaleX
+      // Y_up    = z * scaleZ   (vertical height)
+      // Z_three = -y * scaleY  (so +y goes away / depth nicely)
+      const SCALE_X = 2.6;
+      const SCALE_Y = 0.85;
+      const SCALE_Z = 0.011; // keeps max z ~ 450 at ~5 units tall
+
+      function toThree(x, y, z) {
+        return new THREE.Vector3(x * SCALE_X, z * SCALE_Z, -y * SCALE_Y);
+      }
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x060b14);
+
+      const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      container.appendChild(renderer.domElement);
+
+      // Lighting
+      const ambientLight = new THREE.AmbientLight(0xdbeafe, 0.75);
+      scene.add(ambientLight);
+
+      const dirLight1 = new THREE.DirectionalLight(0xffffff, 0.85);
+      dirLight1.position.set(10, 18, 12);
+      scene.add(dirLight1);
+
+      const dirLight2 = new THREE.DirectionalLight(0x38bdf8, 0.45);
+      dirLight2.position.set(-12, 8, -10);
+      scene.add(dirLight2);
+
+      // Orbit / Zoom Camera State (spherical around target)
+      const orbit = {
+        target: new THREE.Vector3(2.4, 1.8, -3.2),
+        radius: 13.5,
+        theta: 0.68, // horizontal angle
+        phi: 1.05,  // polar angle from +Y
+        isDragging: false,
+        prevX: 0,
+        prevY: 0,
+      };
+
+      function updateCameraPosition() {
+        const clampedPhi = Math.max(0.18, Math.min(Math.PI * 0.485, orbit.phi));
+        const clampedRadius = Math.max(4.5, Math.min(34, orbit.radius));
+        orbit.phi = clampedPhi;
+        orbit.radius = clampedRadius;
+
+        const sinPhi = Math.sin(clampedPhi);
+        camera.position.set(
+          orbit.target.x + clampedRadius * sinPhi * Math.sin(orbit.theta),
+          orbit.target.y + clampedRadius * Math.cos(clampedPhi),
+          orbit.target.z + clampedRadius * sinPhi * Math.cos(orbit.theta)
+        );
+        camera.lookAt(orbit.target);
+      }
+
+      function resetCamera() {
+        orbit.target.set(state.xMax * SCALE_X * 0.5, 1.75, -state.yMax * SCALE_Y * 0.5);
+        orbit.radius = 13.5;
+        orbit.theta = 0.68;
+        orbit.phi = 1.05;
+        updateCameraPosition();
+      }
+
+      // Dynamic groups rebuilt when xMax or yMax changes
+      const dynamicGroup = new THREE.Group();
+      scene.add(dynamicGroup);
+
+      const riemannGroup = new THREE.Group();
+      scene.add(riemannGroup);
+
+      const sliceGroup = new THREE.Group();
+      scene.add(sliceGroup);
+
+      // Probe marker (vertical rod + sphere at z = f(probeX, probeY))
+      const probeGroup = new THREE.Group();
+      scene.add(probeGroup);
+
+      const probeSphere = new THREE.Mesh(
+        new THREE.SphereGeometry(0.14, 16, 16),
+        new THREE.MeshBasicMaterial({ color: 0xfbbf24 })
+      );
+      const probeBaseDot = new THREE.Mesh(
+        new THREE.SphereGeometry(0.09, 12, 12),
+        new THREE.MeshBasicMaterial({ color: 0x34d399 })
+      );
+      probeGroup.add(probeSphere, probeBaseDot);
+
+      let probeLine = null;
+      function updateProbeVisual() {
+        // Clamp probe inside current [0, xMax] x [0, yMax]
+        state.probeX = Math.max(0, Math.min(state.xMax, state.probeX));
+        state.probeY = Math.max(0, Math.min(state.yMax, state.probeY));
+        const zVal = f(state.probeX, state.probeY);
+
+        const pBase = toThree(state.probeX, state.probeY, 0);
+        const pTop = toThree(state.probeX, state.probeY, zVal);
+
+        probeBaseDot.position.copy(pBase);
+        probeSphere.position.copy(pTop);
+
+        if (probeLine) {
+          probeGroup.remove(probeLine);
+          probeLine.geometry.dispose();
+        }
+        const lineGeo = new THREE.BufferGeometry().setFromPoints([pBase, pTop]);
+        const lineMat = new THREE.LineBasicMaterial({ color: 0xfbbf24 });
+        probeLine = new THREE.Line(lineGeo, lineMat);
+        probeGroup.add(probeLine);
+
+        inspXY.textContent = `(${state.probeX.toFixed(2)}, ${state.probeY.toFixed(2)})`;
+        inspZ.textContent = zVal.toFixed(2);
+      }
+
+      // Helper to clear & dispose children of a Three.js Group
+      function clearGroup(group) {
+        while (group.children.length > 0) {
+          const child = group.children[0];
+          group.remove(child);
+          if (child.geometry) child.geometry.dispose();
+          if (child.material) {
+            if (Array.isArray(child.material)) {
+              child.material.forEach((m) => m.dispose());
+            } else {
+              child.material.dispose();
+            }
+          }
+        }
+      }
+
+      // Build reference axes and surrounding subtle ground grid
+      function buildAxes() {
+        const axisLenX = 8.5;
+        const axisLenY = 9.5;
+        const axisLenZ = 6.2;
+
+        // Subtle XY floor grid
+        const gridHelper = new THREE.GridHelper(16, 16, 0x1e293b, 0x0f172a);
+        gridHelper.position.set(4, -0.005, -4);
+        scene.add(gridHelper);
+
+        // X axis (red/rose)
+        const xGeo = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(0, 0, 0),
+          new THREE.Vector3(axisLenX, 0, 0),
+        ]);
+        scene.add(new THREE.Line(xGeo, new THREE.LineBasicMaterial({ color: 0xf87171 })));
+
+        // Y axis (green/emerald along -Z in Three.js)
+        const yGeo = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(0, 0, 0),
+          new THREE.Vector3(0, 0, -axisLenY),
+        ]);
+        scene.add(new THREE.Line(yGeo, new THREE.LineBasicMaterial({ color: 0x34d399 })));
+
+        // Z axis (sky blue vertical)
+        const zGeo = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(0, 0, 0),
+          new THREE.Vector3(0, axisLenZ, 0),
+        ]);
+        scene.add(new THREE.Line(zGeo, new THREE.LineBasicMaterial({ color: 0x38bdf8 })));
+      }
+
+      // Build Base Rectangle R, Roof Surface z = 7x^3y, and Trapped Solid Volume
+      let basePlaneMesh = null; // used for raycasting hover/click on R
+
+      function rebuildMainGeometry() {
+        clearGroup(dynamicGroup);
+        basePlaneMesh = null;
+
+        const { xMax, yMax } = state;
+        const width3D = xMax * SCALE_X;
+        const depth3D = yMax * SCALE_Y;
+
+        // 1. Base Rectangle R on xy-plane (y_three = 0)
+        const rectGeo = new THREE.PlaneGeometry(width3D, depth3D);
+        rectGeo.rotateX(-Math.PI / 2);
+        rectGeo.translate(width3D / 2, 0.002, -depth3D / 2);
+
+        const rectMat = new THREE.MeshStandardMaterial({
+          color: 0x10b981,
+          transparent: true,
+          opacity: 0.28,
+          roughness: 0.6,
+          side: THREE.DoubleSide,
+        });
+        basePlaneMesh = new THREE.Mesh(rectGeo, rectMat);
+        dynamicGroup.add(basePlaneMesh);
+
+        // Crisp border around rectangle R
+        const borderPts = [
+          toThree(0, 0, 0.01),
+          toThree(xMax, 0, 0.01),
+          toThree(xMax, yMax, 0.01),
+          toThree(0, yMax, 0.01),
+          toThree(0, 0, 0.01),
+        ];
+        const borderGeo = new THREE.BufferGeometry().setFromPoints(borderPts);
+        dynamicGroup.add(
+          new THREE.Line(borderGeo, new THREE.LineBasicMaterial({ color: 0x34d399 }))
+        );
+
+        // 2. Curved Roof Surface z = 7x^3y
+        const segX = 40;
+        const segY = 40;
+        const cols = segX + 1;
+        const rows = segY + 1;
+
+        const positions = [];
+        const colors = [];
+        const indices = [];
+
+        const maxZ = Math.max(f(xMax, yMax), 1);
+        const lowColor = new THREE.Color(0x0284c7);
+        const highColor = new THREE.Color(0x6366f1);
+
+        for (let iy = 0; iy < rows; iy++) {
+          const v = iy / segY;
+          const y = v * yMax;
+          for (let ix = 0; ix < cols; ix++) {
+            const u = ix / segX;
+            const x = u * xMax;
+            const z = f(x, y);
+            const pt = toThree(x, y, z);
+            positions.push(pt.x, pt.y, pt.z);
+
+            const t = Math.min(1, z / maxZ);
+            const c = lowColor.clone().lerp(highColor, Math.pow(t, 0.65));
+            colors.push(c.r, c.g, c.b);
+          }
+        }
+
+        for (let iy = 0; iy < segY; iy++) {
+          for (let ix = 0; ix < segX; ix++) {
+            const a = iy * cols + ix;
+            const b = a + 1;
+            const c = (iy + 1) * cols + ix;
+            const d = c + 1;
+            // Counter-clockwise in Three.js (x right, y up, z out)
+            indices.push(a, c, b);
+            indices.push(b, c, d);
+          }
+        }
+
+        const surfGeo = new THREE.BufferGeometry();
+        surfGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        surfGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+        surfGeo.setIndex(indices);
+        surfGeo.computeVertexNormals();
+
+        const surfMat = new THREE.MeshStandardMaterial({
+          vertexColors: true,
+          transparent: true,
+          opacity: state.riemannEnabled ? 0.35 : 0.82,
+          roughness: 0.35,
+          metalness: 0.1,
+          side: THREE.DoubleSide,
+        });
+        dynamicGroup.add(new THREE.Mesh(surfGeo, surfMat));
+
+        // Wireframe overlay on surface for depth perception
+        const wireGeo = new THREE.WireframeGeometry(surfGeo);
+        dynamicGroup.add(
+          new THREE.LineSegments(
+            wireGeo,
+            new THREE.LineBasicMaterial({
+              color: 0x7dd3fc,
+              transparent: true,
+              opacity: 0.22,
+            })
+          )
+        );
+
+        // 3. Trapped Solid Volume Walls (4 side curtains connecting base R up to z = 7x^3y)
+        // Side 1: y = 0, x from 0 to xMax (height is 0 everywhere since y=0)
+        // Side 2: y = yMax, x from 0 to xMax
+        // Side 3: x = 0, y from 0 to yMax (height is 0 everywhere since x=0)
+        // Side 4: x = xMax, y from 0 to yMax
+        const wallMat = new THREE.MeshStandardMaterial({
+          color: 0x818cf8,
+          transparent: true,
+          opacity: state.riemannEnabled ? 0.12 : 0.28,
+          roughness: 0.5,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        });
+
+        function addWallStrip(pointsXY) {
+          const wallPos = [];
+          const wallIdx = [];
+          for (let i = 0; i < pointsXY.length; i++) {
+            const [px, py] = pointsXY[i];
+            const bottom = toThree(px, py, 0);
+            const top = toThree(px, py, f(px, py));
+            wallPos.push(bottom.x, bottom.y, bottom.z);
+            wallPos.push(top.x, top.y, top.z);
+          }
+          for (let i = 0; i < pointsXY.length - 1; i++) {
+            const b0 = i * 2;
+            const t0 = i * 2 + 1;
+            const b1 = (i + 1) * 2;
+            const t1 = (i + 1) * 2 + 1;
+            wallIdx.push(b0, b1, t0);
+            wallIdx.push(t0, b1, t1);
+          }
+          const g = new THREE.BufferGeometry();
+          g.setAttribute('position', new THREE.Float32BufferAttribute(wallPos, 3));
+          g.setIndex(wallIdx);
+          g.computeVertexNormals();
+          dynamicGroup.add(new THREE.Mesh(g, wallMat));
+        }
+
+        const xStrip = [];
+        for (let i = 0; i <= segX; i++) xStrip.push([(i / segX) * xMax, yMax]);
+        addWallStrip(xStrip);
+
+        const yStrip = [];
+        for (let j = 0; j <= segY; j++) yStrip.push([xMax, (j / segY) * yMax]);
+        addWallStrip(yStrip);
+
+        rebuildRiemannColumns();
+        rebuildSlice();
+        updateProbeVisual();
+      }
+
+      // Build Riemann Rectangular Prisms
+      function rebuildRiemannColumns() {
+        clearGroup(riemannGroup);
+        if (!state.riemannEnabled) {
+          riemannControls.classList.add('hidden');
+          return;
+        }
+        riemannControls.classList.remove('hidden');
+
+        const n = state.gridN;
+        const dx = state.xMax / n;
+        const dy = state.yMax / n;
+        const cellW = dx * SCALE_X * 0.9;
+        const cellD = dy * SCALE_Y * 0.9;
+
+        const prismMat = new THREE.MeshStandardMaterial({
+          color: 0xf59e0b,
+          transparent: true,
+          opacity: 0.72,
+          roughness: 0.4,
+        });
+        const edgeMat = new THREE.LineBasicMaterial({
+          color: 0xfde68a,
+          transparent: true,
+          opacity: 0.65,
+        });
+
+        for (let i = 0; i < n; i++) {
+          const xm = (i + 0.5) * dx;
+          for (let j = 0; j < n; j++) {
+            const ym = (j + 0.5) * dy;
+            const h = Math.max(0.002, f(xm, ym) * SCALE_Z);
+
+            const boxGeo = new THREE.BoxGeometry(cellW, h, cellD);
+            const center3D = toThree(xm, ym, 0);
+            const mesh = new THREE.Mesh(boxGeo, prismMat);
+            mesh.position.set(center3D.x, h / 2, center3D.z);
+            riemannGroup.add(mesh);
+
+            const edges = new THREE.EdgesGeometry(boxGeo);
+            const line = new THREE.LineSegments(edges, edgeMat);
+            line.position.copy(mesh.position);
+            riemannGroup.add(line);
+          }
+        }
+
+        const sum = computeRiemannSum(state.xMax, state.yMax, n);
+        riemannSumValue.textContent = sum.toFixed(2);
+      }
+
+      // Build Cross-Sectional Slice (fixed x or fixed y)
+      function rebuildSlice() {
+        clearGroup(sliceGroup);
+        if (!state.sliceEnabled) {
+          sliceControls.classList.add('hidden');
+          return;
+        }
+        sliceControls.classList.remove('hidden');
+
+        const sliceMat = new THREE.MeshBasicMaterial({
+          color: 0xfbbf24,
+          transparent: true,
+          opacity: 0.32,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        });
+        const curveMat = new THREE.LineBasicMaterial({ color: 0xfde047 });
+
+        if (state.sliceMode === 'x') {
+          const xFixed = state.sliceFrac * state.xMax;
+          slicePosLabel.textContent = 'x =';
+          slicePosValue.textContent = xFixed.toFixed(2);
+          sliceFormulaNote.textContent = `At fixed x = ${xFixed.toFixed(2)}, height z(y) = ${(7 * Math.pow(xFixed, 3)).toFixed(2)}·y rises along y ∈ [0, ${state.yMax.toFixed(1)}].`;
+
+          const steps = 32;
+          const pos = [];
+          const idx = [];
+          const curvePts = [];
+
+          for (let j = 0; j <= steps; j++) {
+            const y = (j / steps) * state.yMax;
+            const z = f(xFixed, y);
+            const bot = toThree(xFixed, y, 0);
+            const top = toThree(xFixed, y, z);
+            pos.push(bot.x, bot.y, bot.z);
+            pos.push(top.x, top.y, top.z);
+            curvePts.push(top);
+          }
+          for (let j = 0; j < steps; j++) {
+            const b0 = j * 2;
+            const t0 = j * 2 + 1;
+            const b1 = (j + 1) * 2;
+            const t1 = (j + 1) * 2 + 1;
+            idx.push(b0, b1, t0);
+            idx.push(t0, b1, t1);
+          }
+          const g = new THREE.BufferGeometry();
+          g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+          g.setIndex(idx);
+          g.computeVertexNormals();
+          sliceGroup.add(new THREE.Mesh(g, sliceMat));
+          sliceGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(curvePts), curveMat));
+        } else {
+          const yFixed = state.sliceFrac * state.yMax;
+          slicePosLabel.textContent = 'y =';
+          slicePosValue.textContent = yFixed.toFixed(2);
+          sliceFormulaNote.textContent = `At fixed y = ${yFixed.toFixed(2)}, height z(x) = ${(7 * yFixed).toFixed(2)}·x³ curves cubically along x ∈ [0, ${state.xMax.toFixed(1)}].`;
+
+          const steps = 32;
+          const pos = [];
+          const idx = [];
+          const curvePts = [];
+
+          for (let i = 0; i <= steps; i++) {
+            const x = (i / steps) * state.xMax;
+            const z = f(x, yFixed);
+            const bot = toThree(x, yFixed, 0);
+            const top = toThree(x, yFixed, z);
+            pos.push(bot.x, bot.y, bot.z);
+            pos.push(top.x, top.y, top.z);
+            curvePts.push(top);
+          }
+          for (let i = 0; i < steps; i++) {
+            const b0 = i * 2;
+            const t0 = i * 2 + 1;
+            const b1 = (i + 1) * 2;
+            const t1 = (i + 1) * 2 + 1;
+            idx.push(b0, b1, t0);
+            idx.push(t0, b1, t1);
+          }
+          const g = new THREE.BufferGeometry();
+          g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+          g.setIndex(idx);
+          g.computeVertexNormals();
+          sliceGroup.add(new THREE.Mesh(g, sliceMat));
+          sliceGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(curvePts), curveMat));
+        }
+      }
+
+      // Update Dashboard Metrics & Explanations
+      function updateStats() {
+        const { xMax, yMax } = state;
+        const area = xMax * yMax;
+        const maxZ = f(xMax, yMax);
+        const vol = exactVolume(xMax, yMax);
+
+        xmaxValue.textContent = xMax.toFixed(1);
+        ymaxValue.textContent = yMax.toFixed(1);
+
+        statArea.textContent = area.toFixed(2);
+        statMaxZ.textContent = maxZ.toFixed(2);
+        statMaxZPt.textContent = `at (${xMax.toFixed(1)}, ${yMax.toFixed(1)})`;
+
+        statVolume.textContent = vol.toFixed(3);
+        const x4 = Math.pow(xMax, 4);
+        const y2 = Math.pow(yMax, 2);
+        statBreakdown.textContent = `(7/8) · (${xMax.toFixed(1)})⁴ · (${yMax.toFixed(1)})² = 0.875 · ${x4.toFixed(2)} · ${y2.toFixed(2)} = ${vol.toFixed(2)}`;
+
+        if (state.riemannEnabled) {
+          riemannSumValue.textContent = computeRiemannSum(xMax, yMax, state.gridN).toFixed(2);
+        }
+      }
+
+      // --- Raycasting for Hover / Click on Base Rectangle R ---
+      const raycaster = new THREE.Raycaster();
+      const pointerNDC = new THREE.Vector2();
+
+      function handlePointerRay(clientX, clientY, isClick) {
+        if (!basePlaneMesh) return;
+        const rect = renderer.domElement.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return;
+
+        pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+        pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+
+        raycaster.setFromCamera(pointerNDC, camera);
+        const hits = raycaster.intersectObject(basePlaneMesh, false);
+        if (hits.length > 0) {
+          const pt = hits[0].point;
+          const mathX = Math.max(0, Math.min(state.xMax, pt.x / SCALE_X));
+          const mathY = Math.max(0, Math.min(state.yMax, -pt.z / SCALE_Y));
+          const mathZ = f(mathX, mathY);
+
+          probeReadout.textContent = `(${mathX.toFixed(2)}, ${mathY.toFixed(2)}) → z = ${mathZ.toFixed(2)}`;
+
+          if (isClick || !orbit.isDragging) {
+            state.probeX = mathX;
+            state.probeY = mathY;
+            updateProbeVisual();
+          }
+        }
+      }
+
+      // --- Pointer & Touch Orbit + Zoom ---
+      renderer.domElement.addEventListener('pointerdown', (e) => {
+        orbit.isDragging = true;
+        orbit.prevX = e.clientX;
+        orbit.prevY = e.clientY;
+        handlePointerRay(e.clientX, e.clientY, true);
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (orbit.isDragging) {
+          const dx = e.clientX - orbit.prevX;
+          const dy = e.clientY - orbit.prevY;
+          orbit.prevX = e.clientX;
+          orbit.prevY = e.clientY;
+
+          orbit.theta -= dx * 0.008;
+          orbit.phi -= dy * 0.008;
+          updateCameraPosition();
+        } else {
+          handlePointerRay(e.clientX, e.clientY, false);
+        }
+      });
+
+      window.addEventListener('pointerup', () => {
+        orbit.isDragging = false;
+      });
+
+      renderer.domElement.addEventListener(
+        'wheel',
+        (e) => {
+          e.preventDefault();
+          orbit.radius += e.deltaY * 0.008;
+          updateCameraPosition();
+        },
+        { passive: false }
+      );
+
+      // --- UI Event Listeners ---
+      xmaxSlider.addEventListener('input', (e) => {
+        state.xMax = parseFloat(e.target.value);
+        updateStats();
+        rebuildMainGeometry();
+      });
+
+      ymaxSlider.addEventListener('input', (e) => {
+        state.yMax = parseFloat(e.target.value);
+        updateStats();
+        rebuildMainGeometry();
+      });
+
+      riemannToggle.addEventListener('click', () => {
+        state.riemannEnabled = !state.riemannEnabled;
+        riemannToggle.setAttribute('aria-pressed', String(state.riemannEnabled));
+        riemannToggle.textContent = state.riemannEnabled ? 'On' : 'Off';
+        riemannToggle.className = state.riemannEnabled
+          ? 'px-3 py-1.5 rounded-lg text-xs font-medium bg-amber-500/20 text-amber-300 border border-amber-400/40 transition cursor-pointer'
+          : 'px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition cursor-pointer';
+        rebuildMainGeometry();
+      });
+
+      gridSlider.addEventListener('input', (e) => {
+        state.gridN = parseInt(e.target.value, 10);
+        gridValue.textContent = `${state.gridN} × ${state.gridN}`;
+        rebuildRiemannColumns();
+      });
+
+      sliceToggle.addEventListener('click', () => {
+        state.sliceEnabled = !state.sliceEnabled;
+        sliceToggle.setAttribute('aria-pressed', String(state.sliceEnabled));
+        sliceToggle.textContent = state.sliceEnabled ? 'On' : 'Off';
+        sliceToggle.className = state.sliceEnabled
+          ? 'px-3 py-1.5 rounded-lg text-xs font-medium bg-amber-500/20 text-amber-300 border border-amber-400/40 transition cursor-pointer'
+          : 'px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition cursor-pointer';
+        rebuildSlice();
+      });
+
+      sliceModeXBtn.addEventListener('click', () => {
+        state.sliceMode = 'x';
+        sliceModeXBtn.className =
+          'py-1 rounded-md text-xs font-medium bg-amber-500/20 text-amber-300 border border-amber-400/30 transition cursor-pointer';
+        sliceModeYBtn.className =
+          'py-1 rounded-md text-xs font-medium text-slate-400 hover:text-slate-200 transition cursor-pointer';
+        rebuildSlice();
+      });
+
+      sliceModeYBtn.addEventListener('click', () => {
+        state.sliceMode = 'y';
+        sliceModeYBtn.className =
+          'py-1 rounded-md text-xs font-medium bg-amber-500/20 text-amber-300 border border-amber-400/30 transition cursor-pointer';
+        sliceModeXBtn.className =
+          'py-1 rounded-md text-xs font-medium text-slate-400 hover:text-slate-200 transition cursor-pointer';
+        rebuildSlice();
+      });
+
+      slicePosSlider.addEventListener('input', (e) => {
+        state.sliceFrac = parseFloat(e.target.value);
+        rebuildSlice();
+      });
+
+      resetCameraBtn.addEventListener('click', resetCamera);
+
+      // --- Responsive Resize Handling ---
+      function handleResize() {
+        const width = container.clientWidth;
+        const height = container.clientHeight || 420;
+        camera.aspect = width / height;
+        camera.updateProjectionMatrix();
+        renderer.setSize(width, height);
+      }
+
+      window.addEventListener('resize', handleResize);
+
+      // --- Animation Loop ---
+      function animate() {
+        requestAnimationFrame(animate);
+        renderer.render(scene, camera);
+      }
+
+      window.onload = function () {
+        buildAxes();
+        updateStats();
+        rebuildMainGeometry();
+        resetCamera();
+        handleResize();
+        animate();
+      };
+    })();
+  </script>
+</body>
+</html>
